@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Learning through 3D models</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      :root {
+        --bg: #0a0a0a;
+        --text: rgba(255, 255, 255, 0.92);
+        --muted: rgba(255, 255, 255, 0.65);
+        --border: rgba(255, 255, 255, 0.12);
+        --accent: #8ab4ff;
+        --nav-h: 60px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica,
+          Arial, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        overflow: hidden; /* desktop: right panel scrolls */
+      }
+
+      /* Z-index layering: navbar (100) > content (10) > canvas (1) */
+      .navbar {
+        position: fixed;
+        inset: 0 0 auto 0;
+        height: var(--nav-h);
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 20px;
+        background: rgba(10, 10, 10, 0.55);
+        border-bottom: 1px solid var(--border);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 600;
+        letter-spacing: 0.2px;
+      }
+
+      .brand .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 18px rgba(138, 180, 255, 0.35);
+      }
+
+      .navlinks {
+        display: flex;
+        gap: 12px;
+      }
+
+      .navlinks a {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 14px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        border: 1px solid transparent;
+        transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+      }
+
+      .navlinks a:hover {
+        color: var(--text);
+        background: rgba(255, 255, 255, 0.06);
+        border-color: rgba(255, 255, 255, 0.08);
+      }
+
+      .layout {
+        height: calc(100vh - var(--nav-h));
+      }
+
+      .left-panel {
+        position: fixed;
+        top: var(--nav-h);
+        left: 0;
+        width: 40vw; /* 2/5 of the page */
+        height: calc(100vh - var(--nav-h));
+        z-index: 1;
+        border-right: 1px solid var(--border);
+        /* Swapped: left is now plain dark */
+        background: var(--bg);
+      }
+
+      .right-panel {
+        position: relative;
+        z-index: 10;
+        margin-left: 40vw; /* match left panel */
+        height: calc(100vh - var(--nav-h));
+        margin-top: var(--nav-h);
+        overflow-y: auto;
+        scroll-behavior: smooth;
+        /* Swapped: right now gets the gradient glow */
+        background-color: #101010;
+        background: radial-gradient(
+            900px 520px at 55% 42%,
+            rgba(138, 180, 255, 0.24),
+            transparent 58%
+          ),
+          radial-gradient(
+            720px 420px at 25% 72%,
+            rgba(255, 255, 255, 0.09),
+            transparent 62%
+          );
+      }
+
+      .right-inner {
+        max-width: 860px;
+        padding: 28px 32px 72px;
+      }
+
+      .title {
+        margin: 0 0 10px;
+        font-size: clamp(26px, 3.2vw, 44px);
+        letter-spacing: -0.04em;
+        line-height: 1.12;
+      }
+
+      .lead {
+        margin: 0 0 18px;
+        color: var(--muted);
+        font-size: 16px;
+        line-height: 1.7;
+        max-width: 64ch;
+      }
+
+      .section {
+        margin-top: 22px;
+        padding-top: 22px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .ai-title {
+        margin: 22px 0 10px;
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: rgba(255, 255, 255, 0.5);
+      }
+
+      .ai-explanation {
+        white-space: pre-wrap;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+          \"Liberation Mono\", \"Courier New\", monospace;
+        font-size: 13px;
+        line-height: 1.6;
+        color: rgba(255, 255, 255, 0.75);
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 14px;
+        padding: 14px 14px;
+      }
+
+      .hint-box {
+        margin-top: 12px;
+        padding: 16px 18px;
+        border-radius: 14px;
+        border: 1px dashed rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.03);
+        color: rgba(255, 255, 255, 0.55);
+        font-size: 14px;
+        line-height: 1.55;
+      }
+
+      /* Canvas + fallback */
+      #canvas-container {
+        width: 100%;
+        height: 100%;
+        position: relative;
+        z-index: 1;
+      }
+
+      #diagram-fallback {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        opacity: 1;
+        transition: opacity 350ms ease;
+        pointer-events: none;
+      }
+
+      #canvas-container canvas {
+        width: 100% !important;
+        height: 100% !important;
+        display: block;
+        position: absolute;
+        inset: 0;
+      }
+
+      /* Mobile: stack vertically (canvas on top, content below) */
+      @media (max-width: 768px) {
+        body {
+          overflow: auto;
+        }
+
+        .left-panel {
+          position: relative;
+          top: 0;
+          width: 100vw;
+          height: min(42vh, 340px);
+          border-right: none;
+          border-bottom: 1px solid var(--border);
+        }
+
+        .right-panel {
+          margin-left: 0;
+          margin-top: var(--nav-h);
+          height: auto;
+          overflow: visible;
+        }
+
+        .right-inner {
+          padding: 22px 18px 64px;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <header class="navbar">
+      <div class="brand" aria-label="Brand">
+        <span class="dot" aria-hidden="true"></span>
+        <span>learning through 3d visualization</span>
+      </div>
+
+      <nav class="navlinks" aria-label="Primary">
+        <a href="#home" data-scroll>Home</a>
+        <a href="#ai" data-scroll>AI Explanation</a>
+      </nav>
+    </header>
+
+    <div class="layout">
+      <aside class="left-panel" aria-label="3D preview">
+        <!-- Normal diagram fallback behind the transparent WebGL canvas. -->
+        <div id="diagram-fallback" aria-hidden="true">
+          <svg viewBox="0 0 500 500" width="100%" height="100%" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="g" x1="0" x2="1" y1="0" y2="1">
+                <stop offset="0" stop-color="#8ab4ff" stop-opacity="0.35" />
+                <stop offset="1" stop-color="#ffffff" stop-opacity="0.06" />
+              </linearGradient>
+            </defs>
+            <rect x="70" y="92" width="360" height="280" rx="12" fill="rgba(15,21,34,0.35)" stroke="rgba(138,180,255,0.55)" stroke-width="2" />
+            <rect x="95" y="125" width="310" height="220" fill="none" stroke="rgba(138,180,255,0.7)" stroke-width="3" />
+            <line x1="250" y1="125" x2="250" y2="345" stroke="rgba(138,180,255,0.45)" stroke-width="3" />
+            <line x1="95" y1="235" x2="405" y2="235" stroke="rgba(138,180,255,0.45)" stroke-width="3" />
+            <rect x="160" y="170" width="60" height="60" rx="6" fill="url(#g)" stroke="rgba(138,180,255,0.6)" stroke-width="2" />
+            <rect x="280" y="275" width="90" height="60" rx="6" fill="url(#g)" stroke="rgba(138,180,255,0.55)" stroke-width="2" />
+            <g fill="#8ab4ff" opacity="0.95">
+              <circle cx="95" cy="125" r="8" />
+              <circle cx="405" cy="125" r="8" />
+              <circle cx="95" cy="345" r="8" />
+              <circle cx="405" cy="345" r="8" />
+            </g>
+            <g stroke="rgba(255,255,255,0.06)" stroke-width="1">
+              <path d="M95 155H405M95 185H405M95 215H405M95 255H405M95 285H405M95 315H405" />
+            </g>
+          </svg>
+        </div>
+
+        <div id="canvas-container"></div>
+      </aside>
+
+      <main class="right-panel" id="rightPanel">
+        <div class="right-inner">
+          <section id="home" class="section" aria-label="Frontpage">
+            <h1 class="title">learning through 3d visualization</h1>
+          </section>
+
+          <section id="ai" class="section" aria-label="AI explanation">
+            <div class="ai-title">Explanation</div>
+            <div id="ai-explanation" class="ai-explanation" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true">
+This 3D-rendered model provides a clear, internal look at the reproductive anatomy of a flower, specifically using a longitudinal cross-section to show how the different parts are arranged in three-dimensional space.
+
+Here is a breakdown of what the model depicts for your study:
+
+The Female Parts (The Pistil)
+Located at the very center, the Pistil is the female reproductive organ.
+
+Stigma: The flat-topped structure at the peak designed to capture pollen.
+
+Style: The long, slender \"neck\" that connects the top to the base.
+
+Ovary: The rounded base where fertilization happens; inside, you can see the ovules, which eventually become seeds.
+
+The Male Parts (The Stamen)
+The stalks surrounding the center are the Stamen, which produce the pollen needed for plant reproduction.
+
+Anther: The pollen-producing pods at the very top of the stalks.
+
+Filament: The thin supporting stems that hold the anthers up high.
+
+Supporting Structures
+Petals: The large, vibrant pink layers; in nature, these act as colorful signs to attract pollinators like bees or butterflies.
+
+Sepals: The green, leaf-like structures at the bottom that once protected the flower while it was still a bud.
+
+By viewing this as a 3D reconstruction, you can see exactly how the ovary is tucked safely deep inside the flower while the stigma and anthers are positioned toward the outside to maximize the chances of pollination.
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.165.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.165.0/examples/jsm/"
+        }
+      }
+    </script>
+
+    <script type="module">
+      import * as THREE from "three";
+      import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+      /**
+       * Three.js setup (transparent background, attaches to #canvas-container)
+       * - alpha: true so the page background shows through
+       * - antialias: true for smoother edges
+       * - ambient + directional lighting
+       * - resize uses container dimensions (ResizeObserver)
+       */
+
+      const canvasContainer = document.getElementById("canvas-container");
+      if (!canvasContainer) throw new Error("Missing #canvas-container");
+
+      const fallback = document.getElementById("diagram-fallback");
+      let fallbackHidden = false;
+      function hideFallbackOnce() {
+        if (!fallback || fallbackHidden) return;
+        fallbackHidden = true;
+        fallback.style.opacity = "0.25";
+      }
+
+      const scene = new THREE.Scene();
+
+      const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+      camera.position.set(1.65, 1.25, 2.35);
+      camera.lookAt(0, 0.12, 0);
+
+      const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.setClearColor(0x000000, 0); // transparent
+      renderer.domElement.style.touchAction = "none";
+
+      renderer.domElement.style.width = "100%";
+      renderer.domElement.style.height = "100%";
+      renderer.domElement.style.position = "absolute";
+      renderer.domElement.style.inset = "0";
+      renderer.domElement.style.display = "block";
+
+      canvasContainer.appendChild(renderer.domElement);
+
+      // Controls: drag to orbit, scroll to zoom, right-drag to pan.
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.screenSpacePanning = false;
+      controls.minDistance = 0.6;
+      controls.maxDistance = 10;
+      controls.target.set(0, 0.12, 0);
+      controls.update();
+
+      // Lighting
+      scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+
+      const key = new THREE.DirectionalLight(0xffffff, 1.1);
+      key.position.set(4, 6, 3);
+      scene.add(key);
+
+      const fill = new THREE.DirectionalLight(0x8ab4ff, 0.45);
+      fill.position.set(-3, 2, -2);
+      scene.add(fill);
+
+      const top = new THREE.DirectionalLight(0xffffff, 0.35);
+      top.position.set(0, 6, 0);
+      scene.add(top);
+
+      // “Diagram” placeholder: extruded floorplan + crisp edge lines.
+      const subject = new THREE.Group();
+      scene.add(subject);
+
+      function addFloorplanTo(group) {
+        const wallMat = new THREE.MeshStandardMaterial({
+          color: 0xeef2ff,
+          metalness: 0.05,
+          roughness: 0.65
+        });
+        const baseMat = new THREE.MeshStandardMaterial({
+          color: 0x0f1522,
+          metalness: 0.0,
+          roughness: 1.0
+        });
+
+        // Base plate
+        const base = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.06, 1.55), baseMat);
+        base.position.set(0, -0.03, 0);
+        group.add(base);
+
+        const wallHeight = 0.28;
+        const wallThickness = 0.08;
+        const walls = [];
+
+        const w = 2.05;
+        const h = 1.35;
+        const t = wallThickness;
+        const y = wallHeight / 2;
+
+        const wallGeomH = new THREE.BoxGeometry(w, wallHeight, t);
+        const wallGeomV = new THREE.BoxGeometry(t, wallHeight, h);
+
+        const topWall = new THREE.Mesh(wallGeomH, wallMat);
+        topWall.position.set(0, y, -h / 2);
+        walls.push(topWall);
+
+        const bottomWall = new THREE.Mesh(wallGeomH, wallMat);
+        bottomWall.position.set(0, y, h / 2);
+        walls.push(bottomWall);
+
+        const leftWall = new THREE.Mesh(wallGeomV, wallMat);
+        leftWall.position.set(-w / 2, y, 0);
+        walls.push(leftWall);
+
+        const rightWall = new THREE.Mesh(wallGeomV, wallMat);
+        rightWall.position.set(w / 2, y, 0);
+        walls.push(rightWall);
+
+        // Internal walls
+        const wallMid = new THREE.Mesh(new THREE.BoxGeometry(w * 0.55, wallHeight, t), wallMat);
+        wallMid.position.set(-0.2, y, 0.05);
+        walls.push(wallMid);
+
+        const wallVert = new THREE.Mesh(new THREE.BoxGeometry(t, wallHeight, h * 0.55), wallMat);
+        wallVert.position.set(0.35, y, -0.12);
+        walls.push(wallVert);
+
+        walls.forEach((m) => group.add(m));
+
+        // Crisp outline edges
+        const edgeGroup = new THREE.Group();
+        const edgeMat = new THREE.LineBasicMaterial({
+          color: 0x8ab4ff,
+          transparent: true,
+          opacity: 0.95
+        });
+
+        for (const m of walls) {
+          const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), edgeMat);
+          e.position.copy(m.position);
+          e.rotation.copy(m.rotation);
+          edgeGroup.add(e);
+        }
+        group.add(edgeGroup);
+
+        // Corner nodes
+        const dotGeom = new THREE.SphereGeometry(0.035, 16, 16);
+        const dotMat = new THREE.MeshStandardMaterial({
+          color: 0x8ab4ff,
+          emissive: new THREE.Color(0x8ab4ff),
+          emissiveIntensity: 0.35,
+          metalness: 0.0,
+          roughness: 0.6
+        });
+
+        const dots = [
+          [-w / 2, 0.01, -h / 2],
+          [w / 2, 0.01, -h / 2],
+          [-w / 2, 0.01, h / 2],
+          [w / 2, 0.01, h / 2]
+        ];
+
+        for (const [dx, dy, dz] of dots) {
+          const d = new THREE.Mesh(dotGeom, dotMat);
+          d.position.set(dx, dy, dz);
+          group.add(d);
+        }
+      }
+
+      addFloorplanTo(subject);
+
+      let currentModel = null;
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let selectedMesh = null;
+
+      function getFirstMeshAncestor(obj) {
+        let cur = obj;
+        while (cur && !cur.isMesh) cur = cur.parent;
+        return cur && cur.isMesh ? cur : null;
+      }
+
+      function setHighlighted(mesh) {
+        // Remove highlight from previous
+        if (selectedMesh && selectedMesh.material) {
+          const mats = Array.isArray(selectedMesh.material)
+            ? selectedMesh.material
+            : [selectedMesh.material];
+          for (const m of mats) {
+            if (!m) continue;
+            if (m.userData.__origEmissive) {
+              m.emissive?.copy(m.userData.__origEmissive);
+              m.emissiveIntensity = m.userData.__origEmissiveIntensity ?? m.emissiveIntensity;
+            }
+          }
+        }
+
+        selectedMesh = mesh;
+        if (!selectedMesh || !selectedMesh.material) return;
+
+        // Apply highlight (emissive tint) if the material supports it.
+        const mats = Array.isArray(selectedMesh.material)
+          ? selectedMesh.material
+          : [selectedMesh.material];
+        for (const m of mats) {
+          if (!m) continue;
+          if (m.emissive) {
+            if (!m.userData.__origEmissive) {
+              m.userData.__origEmissive = m.emissive.clone();
+              m.userData.__origEmissiveIntensity = m.emissiveIntensity ?? 1;
+            }
+            m.emissive.setHex(0x8ab4ff);
+            m.emissiveIntensity = 0.85;
+          }
+        }
+      }
+
+      function frameObject(obj3d) {
+        // Center and scale to fit a comfortable view.
+        const box = new THREE.Box3().setFromObject(obj3d);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+
+        obj3d.position.sub(center);
+
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const scale = 1.4 / maxDim;
+        obj3d.scale.setScalar(scale);
+      }
+
+      async function loadGltfModel(url) {
+        // Lazy-load GLTFLoader so the page still boots even if you haven't provided a model.
+        const mod = await import("three/addons/loaders/GLTFLoader.js");
+        const { GLTFLoader } = mod;
+        const loader = new GLTFLoader();
+
+        return new Promise((resolve, reject) => {
+          loader.load(
+            url,
+            (gltf) => resolve(gltf),
+            undefined,
+            (err) => reject(err)
+          );
+        });
+      }
+
+      async function setModelFromUrl(url) {
+        // Clear placeholder/model, then add new model.
+        subject.clear();
+        currentModel = null;
+        selectedMesh = null;
+        hideFallbackOnce();
+
+        try {
+          const gltf = await loadGltfModel(url);
+          const model = gltf.scene;
+
+          model.traverse((obj) => {
+            if (obj.isMesh && obj.material) obj.material.side = THREE.FrontSide;
+          });
+
+          frameObject(model);
+          subject.add(model);
+          currentModel = model;
+
+          // Put the object slightly above the diagram plane.
+          subject.position.y = 0.02;
+        } catch (e) {
+          console.warn("Model load failed; keeping diagram placeholder.", e);
+          subject.clear();
+          addFloorplanTo(subject);
+        }
+      }
+
+      function pick(event) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        const y = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
+        pointer.set(x, y);
+
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObject(subject, true);
+        if (!hits.length) {
+          setHighlighted(null);
+          return;
+        }
+        const mesh = getFirstMeshAncestor(hits[0].object);
+        setHighlighted(mesh);
+      }
+
+      // Click to select/highlight
+      renderer.domElement.addEventListener("pointerdown", (e) => {
+        // Ignore right-click and drags; OrbitControls uses pointer events too.
+        if (e.button !== 0) return;
+        pick(e);
+      });
+
+      // Double click: frame the selected mesh (quick focus)
+      renderer.domElement.addEventListener("dblclick", () => {
+        if (!selectedMesh) return;
+        const box = new THREE.Box3().setFromObject(selectedMesh);
+        const center = box.getCenter(new THREE.Vector3());
+        controls.target.copy(center);
+        controls.update();
+      });
+
+      // Manual model drop: put a GLB next to index.html.
+      // We try these in order so you don't have to rename your file.
+      const MODEL_CANDIDATES = [
+        "./model.glb",
+        "./pink+hibiscus+3d+model.glb"
+      ];
+
+      (async () => {
+        for (const url of MODEL_CANDIDATES) {
+          try {
+            await setModelFromUrl(url);
+            return;
+          } catch {
+            // try next
+          }
+        }
+        // It's fine if none exist yet; placeholder remains.
+      })();
+
+      // Upload handling: load user-selected .glb into the scene.
+      // (Upload UI removed for now; we still auto-load ./model.glb if present.)
+
+      // Resize: use container dimensions (NOT window dimensions)
+      function resizeToContainer() {
+        const width = Math.max(1, canvasContainer.clientWidth);
+        const height = Math.max(1, canvasContainer.clientHeight);
+        renderer.setSize(width, height, false);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        controls.update();
+      }
+
+      const ro = new ResizeObserver(() => resizeToContainer());
+      ro.observe(canvasContainer);
+      resizeToContainer();
+
+      const clock = new THREE.Clock();
+      let firstRender = true;
+
+      function animate() {
+        const t = clock.getElapsedTime();
+
+        // If there's a model, rotate the whole subject gently.
+        // If you prefer a fully user-controlled view, delete this block.
+        subject.rotation.y = t * 0.12;
+        subject.rotation.x = Math.sin(t * 0.25) * 0.02;
+        subject.position.y = Math.sin(t * 0.6) * 0.01;
+
+        controls.update();
+        renderer.render(scene, camera);
+        if (firstRender) {
+          firstRender = false;
+          hideFallbackOnce();
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      animate();
+
+      // Navbar smooth scrolling inside the right panel
+      document.querySelectorAll('a[data-scroll]').forEach((a) => {
+        a.addEventListener("click", (e) => {
+          const href = a.getAttribute("href");
+          if (!href || !href.startsWith("#")) return;
+          const target = document.querySelector(href);
+          if (!target) return;
+
+          e.preventDefault();
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      });
+    </script>
+  </body>
+</html>
