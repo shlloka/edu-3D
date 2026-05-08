@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visual Learning 3D Reconstruction</title>
+    <!-- Three.js from CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/loaders/GLTFLoader.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a1a;
+            color: #fff;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+
+        .container {
+            display: flex;
+            height: calc(100vh - 80px);
+            gap: 20px;
+            padding: 20px;
+        }
+
+        .left-panel {
+            flex: 0 0 350px;
+            background: #2a2a2a;
+            border-radius: 8px;
+            padding: 20px;
+            overflow-y: auto;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        .right-panel {
+            flex: 1;
+            background: #1a1a1a;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            position: relative;
+        }
+
+        #viewer {
+            width: 100%;
+            height: 100%;
+        }
+
+        .section {
+            margin-bottom: 30px;
+        }
+
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #64b5f6;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .image-input-wrapper {
+            position: relative;
+            border: 2px dashed #64b5f6;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(100, 181, 246, 0.05);
+        }
+
+        .image-input-wrapper:hover {
+            border-color: #42a5f5;
+            background: rgba(100, 181, 246, 0.1);
+        }
+
+        .image-input-wrapper input[type="file"] {
+            display: none;
+        }
+
+        .image-input-wrapper p {
+            font-size: 13px;
+            opacity: 0.8;
+        }
+
+        #previewImage {
+            max-width: 100%;
+            max-height: 200px;
+            margin-top: 10px;
+            border-radius: 4px;
+            display: none;
+        }
+
+        button {
+            background: linear-gradient(135deg, #64b5f6 0%, #42a5f5 100%);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        button:hover:not(:disabled) {
+            background: linear-gradient(135deg, #42a5f5 0%, #2196f3 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(66, 165, 245, 0.4);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .status-box {
+            background: rgba(100, 181, 246, 0.1);
+            border: 1px solid #64b5f6;
+            border-radius: 6px;
+            padding: 12px;
+            margin-top: 10px;
+            font-size: 13px;
+        }
+
+        .status-box.error {
+            background: rgba(244, 67, 54, 0.1);
+            border-color: #f44336;
+            color: #ff6b6b;
+        }
+
+        .status-box.success {
+            background: rgba(76, 175, 80, 0.1);
+            border-color: #4caf50;
+            color: #81c784;
+        }
+
+        .status-box.warning {
+            background: rgba(255, 193, 7, 0.1);
+            border-color: #ffc107;
+            color: #ffd54f;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #64b5f6 0%, #42a5f5 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .info-text {
+            font-size: 12px;
+            opacity: 0.7;
+            margin-top: 8px;
+            line-height: 1.5;
+        }
+
+        .spinner {
+            border: 3px solid rgba(100, 181, 246, 0.3);
+            border-top: 3px solid #64b5f6;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #apiKeyInput {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #444;
+            border-radius: 4px;
+            background: #1a1a1a;
+            color: #fff;
+            font-size: 12px;
+            font-family: 'Courier New', monospace;
+            margin-top: 8px;
+        }
+
+        .key-status {
+            font-size: 12px;
+            margin-top: 8px;
+            padding: 8px;
+            border-radius: 4px;
+            text-align: center;
+        }
+
+        .key-status.loaded {
+            background: rgba(76, 175, 80, 0.1);
+            color: #81c784;
+        }
+
+        .key-status.not-loaded {
+            background: rgba(244, 67, 54, 0.1);
+            color: #ff6b6b;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🧬 Visual Learning 3D Reconstruction</h1>
+        <p>AI-Powered Spatial Education Platform</p>
+    </div>
+
+    <div class="container">
+        <div class="left-panel">
+            <!-- API Key Section -->
+            <div class="section">
+                <div class="section-title">⚙️ Configuration</div>
+                <p style="font-size: 12px; margin-bottom: 10px;">Your Tripo API Key (optional to override):</p>
+                <input type="password" id="apiKeyInput" placeholder="tsk_..." value="">
+                <button onclick="saveApiKey()" style="margin-top: 8px; font-size: 12px; padding: 8px;">Save Key</button>
+                <div id="keyStatus" class="key-status not-loaded">🔴 Using default key</div>
+            </div>
+
+            <!-- Image Upload -->
+            <div class="section">
+                <div class="section-title">📸 Upload Image</div>
+                <div class="image-input-wrapper" onclick="document.getElementById('imageInput').click()">
+                    <p>📁 Click to select an image</p>
+                    <p style="font-size: 11px; margin-top: 8px;">JPG, PNG supported</p>
+                    <input type="file" id="imageInput" accept="image/*">
+                </div>
+                <img id="previewImage" alt="Preview">
+            </div>
+
+            <!-- Generation Controls -->
+            <div class="section">
+                <div class="section-title">🚀 Generate 3D</div>
+                <button id="generateBtn" onclick="generate()" disabled style="margin-top: 0;">
+                    ✨ Generate 3D Model
+                </button>
+                <div id="statusBox"></div>
+            </div>
+
+            <!-- Controls Info -->
+            <div class="section">
+                <div class="section-title">🎮 Controls</div>
+                <div class="info-text">
+                    <strong>Rotate:</strong> Click + Drag<br>
+                    <strong>Zoom:</strong> Mouse Wheel<br>
+                    <strong>Pan:</strong> Right-Click + Drag<br>
+                    <strong>Auto:</strong> Double-Click to center
+                </div>
+            </div>
+        </div>
+
+        <div class="right-panel">
+            <div id="viewer"></div>
+        </div>
+    </div>
+
+    <script>
+        // ──────────────────────────────────────────────
+        // THREE.JS SETUP
+        // ──────────────────────────────────────────────
+        let scene, camera, renderer, controls, model;
+        let isLoading = false;
+
+        function initThreeJS() {
+            const container = document.getElementById('viewer');
+            
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1a1a1a);
+            
+            // Camera
+            camera = new THREE.PerspectiveCamera(
+                75,
+                container.clientWidth / container.clientHeight,
+                0.1,
+                1000
+            );
+            camera.position.set(0, 0, 2);
+            
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFShadowShadowMap;
+            container.appendChild(renderer.domElement);
+            
+            // Controls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.enableZoom = true;
+            controls.autoRotate = true;
+            controls.autoRotateSpeed = 2;
+            controls.enablePan = true;
+            
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(5, 5, 5);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 2048;
+            directionalLight.shadow.mapSize.height = 2048;
+            scene.add(directionalLight);
+            
+            const pointLight = new THREE.PointLight(0x64b5f6, 0.5);
+            pointLight.position.set(-5, 3, 5);
+            scene.add(pointLight);
+            
+            // Animation loop
+            function animate() {
+                requestAnimationFrame(animate);
+                controls.update();
+                renderer.render(scene, camera);
+            }
+            animate();
+            
+            // Handle window resize
+            window.addEventListener('resize', onWindowResize);
+            
+            console.log("✅ Three.js initialized successfully");
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('viewer');
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(width, height);
+        }
+
+        // ──────────────────────────────────────────────
+        // GLTF LOADER
+        // ──────────────────────────────────────────────
+        function loadGLB(url) {
+            return new Promise((resolve, reject) => {
+                // Remove old model
+                if (model) {
+                    scene.remove(model);
+                    model = null;
+                }
+                
+                // Check if THREE.GLTFLoader exists
+                if (!THREE.GLTFLoader) {
+                    console.error("❌ THREE.GLTFLoader not found!");
+                    reject(new Error("GLTFLoader failed to load"));
+                    return;
+                }
+                
+                const loader = new THREE.GLTFLoader();
+                console.log("🔄 Loading GLB from:", url);
+                
+                loader.load(
+                    url,
+                    (gltf) => {
+                        model = gltf.scene;
+                        scene.add(model);
+                        
+                        // Center and scale model
+                        const box = new THREE.Box3().setFromObject(model);
+                        const center = box.getCenter(new THREE.Vector3());
+                        const size = box.getSize(new THREE.Vector3());
+                        
+                        model.position.sub(center);
+                        
+                        const maxDim = Math.max(size.x, size.y, size.z);
+                        const scale = 2 / maxDim;
+                        model.scale.multiplyScalar(scale);
+                        
+                        // Adjust camera
+                        const distance = maxDim * scale;
+                        camera.position.z = distance * 1.5;
+                        controls.target.set(0, 0, 0);
+                        controls.update();
+                        
+                        console.log("✅ GLB loaded successfully!");
+                        resolve(model);
+                    },
+                    (progress) => {
+                        const percent = (progress.loaded / progress.total * 100).toFixed(0);
+                        console.log(`📥 Loading: ${percent}%`);
+                    },
+                    (error) => {
+                        console.error("❌ GLB loading error:", error);
+                        reject(new Error(`Failed to load GLB: ${error.message}`));
+                    }
+                );
+            });
+        }
+
+        // ──────────────────────────────────────────────
+        // IMAGE UPLOAD
+        // ──────────────────────────────────────────────
+        document.getElementById('imageInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            
+            // Show preview
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const preview = document.getElementById('previewImage');
+                preview.src = event.target.result;
+                preview.style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+            
+            // Enable generate button
+            document.getElementById('generateBtn').disabled = false;
+            updateStatus('ready', 'Image loaded. Click "Generate 3D Model" to start.', 'success');
+        });
+
+        // ──────────────────────────────────────────────
+        // TRIPO3D WORKFLOW
+        // ──────────────────────────────────────────────
+        async function generate() {
+            const fileInput = document.getElementById('imageInput');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                updateStatus('error', 'Please select an image first', 'error');
+                return;
+            }
+            
+            isLoading = true;
+            document.getElementById('generateBtn').disabled = true;
+            
+            try {
+                // Step 1: Upload
+                updateStatus('uploading', 'Uploading image to Tripo...', 'warning');
+                const uploadFormData = new FormData();
+                uploadFormData.append('file', file);
+                
+                const uploadRes = await fetch('/tripo/upload', {
+                    method: 'POST',
+                    body: uploadFormData
+                });
+                
+                if (!uploadRes.ok) {
+                    throw new Error(`Upload failed: ${uploadRes.status}`);
+                }
+                
+                const uploadData = await uploadRes.json();
+                const fileToken = uploadData.file_token;
+                console.log("✅ Upload successful, token:", fileToken);
+                
+                // Step 2: Generate
+                updateStatus('generating', 'Generating 3D model (this takes 30-60 seconds)...', 'warning');
+                
+                const generateRes = await fetch('/tripo/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ file_token: fileToken })
+                });
+                
+                if (!generateRes.ok) {
+                    throw new Error(`Generate failed: ${generateRes.status}`);
+                }
+                
+                const generateData = await generateRes.json();
+                const taskId = generateData.task_id;
+                console.log("✅ Task created:", taskId);
+                
+                // Step 3: Poll status
+                const result = await pollStatus(taskId);
+                console.log("✅ Generation complete:", result.glb_url);
+                
+                // Step 4: Download and load GLB
+                updateStatus('loading', 'Loading 3D model into viewer...', 'warning');
+                await loadGLB(`/tripo/download?url=${encodeURIComponent(result.glb_url)}`);
+                
+                updateStatus('success', '✨ 3D model ready! Use mouse to rotate, scroll to zoom.', 'success');
+                controls.autoRotate = true;
+                
+            } catch (error) {
+                console.error("Error:", error);
+                updateStatus('error', error.message, 'error');
+            } finally {
+                isLoading = false;
+                document.getElementById('generateBtn').disabled = false;
+            }
+        }
+
+        async function pollStatus(taskId, maxAttempts = 120, delayMs = 3000) {
+            for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+                try {
+                    const res = await fetch(`/tripo/status/${taskId}`);
+                    
+                    if (!res.ok) {
+                        throw new Error(`Status check failed: ${res.status}`);
+                    }
+                    
+                    const data = await res.json();
+                    const { status, progress, glb_url, error } = data;
+                    
+                    console.log(`[${attempt}/${maxAttempts}] Status: ${status}, Progress: ${progress}%`);
+                    
+                    // Update UI with progress
+                    const progressBar = document.querySelector('.progress-fill');
+                    if (progressBar) {
+                        progressBar.style.width = progress + '%';
+                    }
+                    
+                    updateStatus(
+                        'generating',
+                        `Generating 3D model... ${progress}% complete (attempt ${attempt}/${maxAttempts})`,
+                        'warning'
+                    );
+                    
+                    if (status === 'success') {
+                        if (!glb_url) {
+                            throw new Error('Generation succeeded but no model URL provided');
+                        }
+                        return { status, glb_url };
+                    }
+                    
+                    if (status === 'failed') {
+                        throw new Error(`Generation failed: ${error || 'Unknown error'}`);
+                    }
+                    
+                    if (status === 'error') {
+                        throw new Error(`Task error: ${error || 'Unknown error'}`);
+                    }
+                    
+                    // Wait before next poll
+                    await new Promise(resolve => setTimeout(resolve, delayMs));
+                    
+                } catch (error) {
+                    if (attempt === maxAttempts) {
+                        throw error;
+                    }
+                    console.warn(`Poll attempt ${attempt} failed, retrying:`, error.message);
+                    await new Promise(resolve => setTimeout(resolve, delayMs));
+                }
+            }
+            
+            throw new Error('Generation timeout: Exceeded maximum attempts. Tripo is taking too long.');
+        }
+
+        function updateStatus(type, message, cssClass) {
+            const box = document.getElementById('statusBox');
+            box.className = `status-box ${cssClass}`;
+            box.innerHTML = `${message}<div class="progress-bar"><div class="progress-fill"></div></div>`;
+        }
+
+        function saveApiKey() {
+            const key = document.getElementById('apiKeyInput').value;
+            if (key.trim()) {
+                localStorage.setItem('tripoApiKey', key);
+                document.getElementById('keyStatus').className = 'key-status loaded';
+                document.getElementById('keyStatus').textContent = '🟢 Custom key set';
+                updateStatus('success', 'API key saved locally', 'success');
+            }
+        }
+
+        // Initialize on load
+        window.addEventListener('load', () => {
+            initThreeJS();
+            
+            // Check for saved API key
+            const savedKey = localStorage.getItem('tripoApiKey');
+            if (savedKey) {
+                document.getElementById('apiKeyInput').value = savedKey;
+                document.getElementById('keyStatus').className = 'key-status loaded';
+                document.getElementById('keyStatus').textContent = '🟢 Custom key loaded';
+            }
+            
+            updateStatus('ready', 'Select an image to begin', 'success');
+        });
+    </script>
+</body>
+</html>
